@@ -336,11 +336,29 @@ function Footer() {
           </div>
         </div>
         <div className="label mt-12 flex flex-col justify-between gap-3 text-muted md:flex-row md:items-center">
-          <span>
-            © {new Date().getFullYear()} Kalango Cafés Especiais{" "}
-            <span className="px-1 text-cream/30">|</span> Desenvolvido por{" "}
-            <span className="text-cream-dim">Ruan Carlos</span>
-          </span>
+          <div>
+            <p>
+              © {new Date().getFullYear()} Kalango Cafés Especiais{" "}
+              <span className="px-1 text-cream/30">|</span> Desenvolvido por{" "}
+              <span className="text-cream-dim">Ruan Carlos</span>
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <a
+                href="https://wa.me/5561996401764"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 border border-jungle/40 px-2 py-0.5 text-[9px] text-jungle transition-colors hover:border-jungle hover:bg-jungle/10"
+              >
+                WhatsApp
+              </a>
+              <a
+                href="mailto:ruan.espindola17@gmail.com"
+                className="text-[9px] text-cream/60 transition-colors hover:text-jungle"
+              >
+                ruan.espindola17@gmail.com
+              </a>
+            </div>
+          </div>
           <span>Torrado em pequenos lotes • Enviamos para todo o Brasil</span>
         </div>
       </div>

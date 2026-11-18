@@ -26,7 +26,7 @@ export const STORE = {
    * Remetente dos e-mails automáticos. O domínio precisa estar verificado no Resend;
    * enquanto não estiver, dá pra apontar MAIL_FROM pro onboarding@resend.dev.
    */
-  mailFrom: process.env.EMAIL_FROM ?? process.env.MAIL_FROM ?? "Kalango Cafés Especiais <pedidos@kalangocafe.com.br>",
+  mailFrom: process.env.EMAIL_FROM ?? process.env.MAIL_FROM ?? "Kalango Cafés Especiais <kalangocafe@gmail.com>",
   instagram: "https://www.instagram.com/kalango_cafe/",
   /** CNPJ informado pelo cliente. Dado público — não é segredo. */
   cnpj: process.env.STORE_CNPJ ?? "49568547000187",
