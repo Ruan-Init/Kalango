@@ -43,6 +43,19 @@ Loja virtual de cafés especiais com área do cliente, Clube de assinatura e pai
 2. Configure os valores no servidor de hospedagem antes de publicar.
 3. Nunca envie `.env` ao GitHub. Variáveis com prefixo `VITE_` ficam disponíveis no navegador; use-as somente para valores públicos.
 
+### Google Sign-In
+
+No Google Cloud Console, abra **APIs e Serviços > Tela de permissão OAuth** e a credencial do tipo **ID do cliente OAuth 2.0** usada pela loja.
+
+Em **Origens JavaScript autorizadas**, cadastre somente a origem completa (protocolo, domínio e porta, quando houver):
+
+- `https://kalangocafe.com.br`
+- `https://www.kalangocafe.com.br`
+- `http://localhost:4200` para desenvolvimento local
+- Cada domínio de preview, como o endereço exibido no navegador
+
+Preencha `VITE_GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_ID` com o mesmo Client ID público. Para um preview adicional, inclua sua origem em `VITE_GOOGLE_ALLOWED_ORIGINS`, separada por vírgulas, e também cadastre-a no Google Cloud. Reinicie ou reconstrua o servidor depois de alterar o ambiente.
+
 <details>
 <summary>Ver variáveis por integração</summary>
 

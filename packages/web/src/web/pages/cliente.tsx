@@ -43,6 +43,8 @@ interface GoogleIdentity {
       initialize: (options: {
         client_id: string;
         callback: (response: GoogleCredentialResponse) => void;
+        ux_mode?: "popup" | "redirect";
+        context?: "signin" | "signup" | "use";
       }) => void;
       renderButton: (
         element: HTMLElement,
@@ -66,6 +68,30 @@ const STATUS: Record<string, string> = {
   delivered: "Entregue",
   cancelled: "Cancelado",
 };
+
+const DEFAULT_GOOGLE_ALLOWED_ORIGINS = [
+  "https://kalangocafe.com.br",
+  "https://www.kalangocafe.com.br",
+  "http://localhost:4200",
+  "http://127.0.0.1:4200",
+];
+
+function normalizeOrigin(origin: string): string {
+  try {
+    return new URL(origin.trim()).origin;
+  } catch {
+    return "";
+  }
+}
+
+function googleAllowedForCurrentOrigin(): boolean {
+  const configured = (import.meta.env.VITE_GOOGLE_ALLOWED_ORIGINS as string | undefined)
+    ?.split(",")
+    .map(normalizeOrigin)
+    .filter(Boolean) ?? [];
+  const allowed = new Set([...DEFAULT_GOOGLE_ALLOWED_ORIGINS, ...configured]);
+  return allowed.has(window.location.origin);
+}
 
 export default function Cliente() {
   useSeo({
@@ -106,12 +132,14 @@ export default function Cliente() {
 
   useEffect(() => {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
-    if (!clientId) return;
+    if (!clientId || !googleAllowedForCurrentOrigin()) return;
 
     const startGoogle = () => {
       if (!window.google) return;
       window.google.accounts.id.initialize({
         client_id: clientId,
+        ux_mode: "popup",
+        context: "signin",
         callback: async (response) => {
           setGoogleError(null);
           try {
@@ -157,6 +185,7 @@ export default function Cliente() {
   }
 
   const googleConfigured = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+  const googleOriginAllowed = googleAllowedForCurrentOrigin();
 
   return (
     <>
@@ -192,11 +221,13 @@ export default function Cliente() {
                 <p className="mt-2 text-sm leading-6 text-muted">
                   Veja seus pedidos em qualquer dispositivo usando o mesmo e-mail da compra.
                 </p>
-                {googleConfigured ? (
+                {googleConfigured && googleOriginAllowed ? (
                   <div id="google-signin" className="mt-5" />
                 ) : (
                   <p className="mt-5 border border-gold/30 bg-gold/10 p-3 text-xs leading-5">
-                    Login Google aguardando a configuração do Google Cloud.
+                    {!googleConfigured
+                      ? "Login Google aguardando a configuração do Google Cloud."
+                      : "Login Google indisponível neste domínio. Ele precisa ser autorizado no Google Cloud."}
                   </p>
                 )}
                 {googleError && <p className="mt-3 text-sm text-red-700">{googleError}</p>}
