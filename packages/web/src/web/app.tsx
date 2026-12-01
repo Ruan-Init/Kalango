@@ -16,6 +16,7 @@ import Pedido from "./pages/pedido";
 import NaoEncontrado from "./pages/nao-encontrado";
 import Gestao from "./pages/gestao";
 import NewsletterCancelar from "./pages/newsletter-cancelar";
+import Cliente from "./pages/cliente";
 
 function App() {
   return (
@@ -40,6 +41,7 @@ function App() {
             <Route path="/carrinho" component={Carrinho} />
             <Route path="/checkout" component={Checkout} />
             <Route path="/pedido/:reference" component={Pedido} />
+            <Route path="/cliente" component={Cliente} />
             <Route path="/newsletter/cancelar" component={NewsletterCancelar} />
             <Route component={NaoEncontrado} />
           </Switch>

@@ -38,6 +38,10 @@ export function getOrderToken(reference: string) {
   return readTokens()[reference] ?? null;
 }
 
+export function getOrderReferences() {
+  return Object.keys(readTokens()).reverse();
+}
+
 /** Mesma chave enquanto o conteúdo do envio for o mesmo. */
 export function idempotencyKeyFor(payload: unknown) {
   const fingerprint = JSON.stringify(payload);

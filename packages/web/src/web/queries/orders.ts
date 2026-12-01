@@ -63,3 +63,11 @@ export function useOrderStatus(
 export function useResumePayment() {
   return useMutation(orpc.orders.resumePayment.mutationOptions());
 }
+
+export function useGetOrder() {
+  return useMutation(orpc.orders.get.mutationOptions());
+}
+
+export function useGoogleAccount() {
+  return useMutation(orpc.orders.googleAccount.mutationOptions());
+}

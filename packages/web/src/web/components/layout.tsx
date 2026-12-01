@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Instagram, Menu, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { Instagram, Menu, Minus, Plus, ShoppingBag, UserRound, X } from "lucide-react";
 import { useCart } from "../lib/cart";
 import { brl } from "../lib/format";
 import { cn } from "../lib/utils";
 
 const NAV = [
-  { href: "/loja", label: "Loja" },
   { href: "/sobre", label: "Sobre" },
+  { href: "/loja", label: "Loja" },
   { href: "/clube", label: "Clube & Atacado" },
   { href: "/conheca-seu-cafe", label: "Conheça o seu café" },
   { href: "/contato", label: "Contato" },
@@ -74,19 +74,13 @@ function Header() {
           </nav>
 
           <div className="flex items-center gap-3">
-            <a
-              href={INSTAGRAM}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Instagram ${INSTAGRAM_HANDLE}`}
-              className="flex items-center p-2.5 text-white transition-[filter,transform] hover:-translate-y-0.5 hover:brightness-110"
-              style={{
-                background:
-                  "radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%)",
-              }}
+            <Link
+              to="/cliente"
+              aria-label="Minha área"
+              className="flex items-center border border-cream/25 p-2.5 transition-colors hover:border-jungle hover:text-jungle"
             >
-              <Instagram className="size-4" strokeWidth={1.75} />
-            </a>
+              <UserRound className="size-4" strokeWidth={1.5} />
+            </Link>
             <button
               type="button"
               onClick={cart.open}
@@ -275,7 +269,7 @@ function CartDrawer() {
 
 function Footer() {
   return (
-    <footer className="grain relative hidden overflow-hidden bg-ink pt-24 pb-10 text-cream md:block">
+    <footer className="grain relative overflow-hidden bg-ink pt-16 pb-8 text-cream md:pt-24 md:pb-10">
       <div className="mosaic-rule absolute inset-x-0 top-0" />
       {/* Pattern de grãos do manual da marca, bem discreto atrás do conteúdo */}
       <div
@@ -318,6 +312,18 @@ function Footer() {
             <ul className="mt-4 space-y-2 text-sm text-cream/70">
               <li>
                 <a
+                  href={INSTAGRAM}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Instagram ${INSTAGRAM_HANDLE}`}
+                  className="inline-flex items-center gap-2 link-underline hover:text-jungle"
+                >
+                  <Instagram className="size-10" strokeWidth={1.6} />
+                  {INSTAGRAM_HANDLE}
+                </a>
+              </li>
+              <li>
+                <a
                   href={`mailto:${EMAIL}`}
                   className="link-underline break-all hover:text-jungle"
                 >
@@ -332,6 +338,7 @@ function Footer() {
               <li className="pt-1 leading-relaxed">
                 SHIN CA3 Lotes 33/34 loja 7<br />Lago Norte — Brasília-DF
               </li>
+              <li>CNPJ: 49.568.547/0001-87</li>
             </ul>
           </div>
         </div>

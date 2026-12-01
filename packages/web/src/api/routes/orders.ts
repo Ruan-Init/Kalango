@@ -196,6 +196,56 @@ async function publicOrder(order: schema.Order) {
 }
 
 export const orders = {
+  /** Login Google verificado no servidor: lista apenas pedidos do e-mail confirmado. */
+  googleAccount: base
+    .input(z.object({ credential: z.string().min(20).max(6000) }))
+    .handler(async ({ input }) => {
+      const clientId = process.env.GOOGLE_CLIENT_ID ?? process.env.VITE_GOOGLE_CLIENT_ID;
+      if (!clientId) {
+        throw new ORPCError("SERVICE_UNAVAILABLE", {
+          message: "Login Google não está configurado nesta loja.",
+        });
+      }
+
+      let verified: {
+        aud?: string;
+        email?: string;
+        email_verified?: string | boolean;
+        name?: string;
+        picture?: string;
+      };
+      try {
+        const res = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(input.credential)}`
+        );
+        if (!res.ok) throw new Error("token inválido");
+        verified = await res.json() as typeof verified;
+      } catch {
+        throw new ORPCError("UNAUTHORIZED", { message: "Não foi possível validar o login Google." });
+      }
+
+      if (verified.aud !== clientId ||
+        !verified.email ||
+        (verified.email_verified !== true && verified.email_verified !== "true")) {
+        throw new ORPCError("UNAUTHORIZED", { message: "Use uma conta Google com e-mail confirmado." });
+      }
+
+      const rows = await db
+        .select()
+        .from(schema.orders)
+        .where(sql`lower(${schema.orders.email}) = lower(${verified.email})`)
+        .orderBy(sql`${schema.orders.createdAt} desc`);
+
+      return {
+        profile: {
+          name: verified.name ?? verified.email,
+          email: verified.email,
+          picture: verified.picture ?? null,
+        },
+        orders: await Promise.all(rows.map((order) => publicOrder(order))),
+      };
+    }),
+
   /** O que o checkout precisa saber do pagamento (sem segredo nenhum). */
   paymentConfig: base.handler(async () => {
     let env: ReturnType<typeof mpEnv> = "disabled";
