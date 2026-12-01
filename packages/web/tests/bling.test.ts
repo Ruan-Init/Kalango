@@ -90,6 +90,9 @@ function webhook(body: unknown, sign = true) {
 }
 
 beforeAll(async () => {
+  if (!process.env.DATABASE_URL?.startsWith("file:/tmp/kalango-test-")) {
+    throw new Error("Bling tests refuse to run without the disposable test database.");
+  }
   process.env.OPS_TOKEN = TOKEN;
   await db.insert(schema.products).values([
     { slug: "b-doce", name: "Doce", sku: "B-001", priceCents: 6990, stock: 50, images: ["/images/products/doce.jpg"], description: "Texto do site", position: 1 },
