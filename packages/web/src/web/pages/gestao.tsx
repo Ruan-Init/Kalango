@@ -89,7 +89,7 @@ function Entrada({ onEnter }: { onEnter: (token: string) => void }) {
     e.preventDefault();
     if (!value.trim()) return;
     check.mutate(
-      { token: value.trim() },
+      value.trim(),
       {
         onSuccess: () => {
           window.localStorage.setItem(STORAGE_KEY, value.trim());
@@ -487,7 +487,7 @@ export default function Gestao() {
   const [filtro, setFiltro] = useState<string>("");
   const qc = useQueryClient();
 
-  const orders = useAdminOrders(token, filtro || undefined);
+  const orders = useAdminOrders(Boolean(token), filtro || undefined);
   const lista = useMemo(() => orders.data ?? [], [orders.data]);
 
   if (!token) return <Entrada onEnter={setToken} />;

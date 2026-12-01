@@ -63,7 +63,7 @@ export function useAdminOrders(enabled: boolean, status?: string) {
   return useQuery(
     orpc.admin.orders.queryOptions({
       input: { status: status as never },
-      enabled,
+      enabled: Boolean(enabled),
       staleTime: 15_000,
     })
   );
