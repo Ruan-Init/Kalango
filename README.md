@@ -1,10 +1,63 @@
 # Kalango Cafés Especiais
 
-Site, loja virtual e painel de gestão. O site e a API precisam rodar juntos.
+Loja virtual de cafés especiais com área do cliente, Clube de assinatura e painel de gestão.
 
-## Rodar localmente
+**Stack:** React · TypeScript · Vite · Hono · oRPC · Drizzle · Turso
 
-Instale o Bun 1.3.14. No terminal PowerShell, na pasta do projeto:
+## Neste README
+
+[Recursos](#recursos) · [Fluxo de pedido](#fluxo-de-pedido) · [Integrações](#integrações) · [Configuração](#configuração) · [Desenvolvimento](#desenvolvimento-local) · [Publicação](#publicação)
+
+## Recursos
+
+| Área | O que você pode fazer |
+| --- | --- |
+| 🛍️ **Loja** | Explorar cafés e produtos lifestyle, ver detalhes, adicionar ao carrinho e finalizar a compra. |
+| 👤 **Área do cliente** | Entrar com Google, consultar pedidos e copiar o código de rastreio. Use a mesma conta Google do e-mail da compra. |
+| ⚙️ **Gestão** (`/gestao`) | Acompanhar pedidos, atualizar etapas e rastreios; gerenciar cafés, receitas, conteúdo lifestyle, contatos e newsletter. Acesso protegido por `OPS_TOKEN`. |
+| ☕ **Clube e atacado** | Assinar planos mensais ou enviar uma solicitação comercial para cafeterias. |
+| ✉️ **E-mails** | Receber atualizações de pedido e envio e uma mensagem de boas-vindas após o primeiro pagamento do Clube. A newsletter é opcional. |
+
+## Fluxo de pedido
+
+1. O cliente escolhe os produtos; a loja calcula o frete e processa o pagamento.
+2. O pedido fica disponível na Gestão para acompanhamento e despacho.
+3. Ao marcar o pedido como enviado e cadastrar o rastreio, a loja salva o código e tenta avisar o cliente por e-mail.
+4. O cliente pode consultar o pedido e o código na área do cliente. Para ver compras em outro dispositivo, entra com Google usando o e-mail da compra.
+
+## Integrações
+
+| Serviço | Para que serve |
+| --- | --- |
+| **Turso (libSQL)** | Armazena dados da loja, pedidos, assinaturas e contatos. |
+| **Mercado Pago** | Checkout e Clube por Pix ou cartão. Os dados do cartão são cadastrados no ambiente seguro do Mercado Pago; as cobranças recorrentes do Clube são processadas por ele. |
+| **Google Identity Services** | Login seguro e localização dos pedidos pelo e-mail Google confirmado. |
+| **Melhor Envio** | Cotação de frete. Sem token, a loja usa uma estimativa. |
+| **Resend** | E-mails de pedido, envio, Clube e newsletter. Requer domínio verificado. |
+| **Bling** | Integração OAuth para configurar e sincronizar operações de pedidos pela Gestão. |
+| **Tigris (compatível com S3)** | Guarda imagens em bucket privado; a API as entrega ao site sem tornar o bucket público. |
+
+## Configuração
+
+1. Copie `.env.template` para `.env` e preencha as variáveis do ambiente.
+2. Configure os valores no servidor de hospedagem antes de publicar.
+3. Nunca envie `.env` ao GitHub. Variáveis com prefixo `VITE_` ficam disponíveis no navegador; use-as somente para valores públicos.
+
+<details>
+<summary>Ver variáveis por integração</summary>
+
+
+</details>
+
+> **Pagamentos em produção:** use credenciais da mesma conta e ambiente. `MERCADOPAGO_SELLER_ID` é o ID da conta Mercado Pago, não do Mercado Livre. Configure o webhook em `https://SEU-DOMINIO/api/webhooks/mercadopago`; sem ele, a confirmação de pagamentos não chega à loja. Credenciais de produção podem movimentar dinheiro.
+
+Para testar, use credenciais de sandbox e um banco separado. No Clube, a primeira cobrança por Pix gera um código enviado por e-mail; as próximas cobranças Pix precisam ser emitidas separadamente. No cartão, as cobranças recorrentes começam após a autorização e confirmação do primeiro pagamento. Assinar o Clube não inscreve automaticamente na newsletter.
+
+## Desenvolvimento local
+
+**Requisitos:** Bun 1.3.14 ou superior.
+
+No PowerShell, na raiz do projeto:
 
 ```powershell
 bun install --frozen-lockfile
@@ -12,7 +65,9 @@ if (!(Test-Path .env)) { Copy-Item .env.template .env }
 bun run dev
 ```
 
-Abra `http://localhost:4200`. O `.env` guarda as configurações locais; preencha banco, `OPS_TOKEN` e `ORDER_ACCESS_SECRET`. Para preparar um banco de desenvolvimento vazio e inserir o catálogo:
+Preencha no `.env` pelo menos as credenciais do banco, `OPS_TOKEN` e `ORDER_ACCESS_SECRET`. Abra <http://localhost:4200>.
+
+Para criar um banco de desenvolvimento vazio e carregar o catálogo:
 
 ```powershell
 bun run db:push
@@ -21,31 +76,22 @@ bun --env-file=..\..\.env .\src\api\database\seed.ts
 Pop-Location
 ```
 
-Nunca use esses comandos no banco de produção.
+**Não rode `db:push` em produção.** Para adicionar as tabelas do Clube a um banco existente, use `bun run db:migrate:club`; a migração é aditiva.
 
-## Credenciais
+Verificações disponíveis:
 
-- `.env`: configura o servidor local. Não envie ao GitHub.
-- `.env.gpg`: cópia criptografada do `.env`; atualize com `gpg -c .env`. Não é lida automaticamente pela aplicação.
-- `.env.template`: modelo sem valores secretos, usado para saber quais variáveis configurar.
+```powershell
+bun run typecheck
+bun run lint
+```
 
-O GitHub guarda o código, não as credenciais. Para publicar, configure as variáveis no servidor de hospedagem.
+## Publicação
 
-## Pagamentos
+O site e a API precisam rodar juntos: hospedagem apenas estática não é suficiente.
 
-Configure `MERCADOPAGO_ENV`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_PUBLIC_KEY` e `MERCADOPAGO_SELLER_ID` da mesma conta e ambiente. Seller ID é o ID da conta do Mercado Pago, não do Mercado Livre.
+### Hostinger Web Apps (Node.js)
 
-Use credenciais de teste para testar sem cobranças reais. Em produção, publique a API em domínio HTTPS e configure o webhook `https://SEU-DOMINIO/api/webhooks/mercadopago` para notificações de pagamentos e assinaturas. Sem webhook público, a confirmação do pagamento não chega ao site. Produção pode movimentar dinheiro.
-
-E-mails precisam de `RESEND_API_KEY`, `EMAIL_FROM` e domínio verificado no Resend. Bling, Melhor Envio e armazenamento de imagens também exigem credenciais próprias.
-
-No Clube, a pessoa escolhe Pix mensal (código da primeira cobrança por e-mail; as próximas mensalidades Pix precisam ser emitidas separadamente) ou cartão mensal. No cartão, o Mercado Pago hospeda o cadastro e a autorização; o site não recebe os dados do cartão, e as cobranças recorrentes começam após a autorização e confirmação do primeiro pagamento. Após o primeiro pagamento confirmado, a newsletter envia uma mensagem transacional de boas-vindas. O formulário permite optar separadamente por receber campanhas e notificações de marketing; a adesão ao Clube, sozinha, não inscreve a pessoa na lista.
-
-Em banco existente, antes de publicar o novo fluxo do Clube, configure o `.env` com o banco do ambiente desejado e rode `bun run db:migrate:club`. Essa migração cria as tabelas aditivas `club_subscriptions` e `club_subscription_payments`; não execute `db:push` em produção.
-
-## Publicar na Hostinger Web Apps (Node.js)
-
-Hospedagem estática não basta: a API também precisa ficar rodando. Configure a aplicação para usar Node.js 22.12 ou mais recente, com a raiz do repositório, e use estes comandos:
+Use Node.js 22.12 ou superior, com a raiz do repositório como diretório da aplicação:
 
 ```sh
 npm install
@@ -53,15 +99,15 @@ npm run build
 npm run start
 ```
 
-A hospedagem usa **npm**; o desenvolvimento local continua com **Bun** (`bun.lock`). O `package-lock.json` é o da hospedagem: se mudar dependências com `bun add`, rode também `npm install --package-lock-only` e envie os dois arquivos. O build gera `packages/web/dist` (site) e `packages/web/dist-server/server.mjs` (servidor); `npm run start` executa `server.js`, que sobe esse servidor. Se o painel pedir um arquivo de entrada, use `server.js`. Só `packages/web` entra no `workspaces`, então `mobile` e `desktop` não são instalados na hospedagem.
+Se o painel pedir o arquivo de entrada, use `server.js`. Defina as variáveis no painel e `VITE_SITE_URL` antes do build. Após publicar, verifique `https://SEU-DOMINIO/api/health`.
 
-Configure as variáveis de ambiente no painel da hospedagem (`.env.template` lista todas) e reimplante depois de alterá-las. Para um subdomínio de teste, use-o em `WEBSITE_URL` e `SITE_URL`, configure um banco de teste separado e use credenciais de sandbox para pagamentos. Não reutilize o `.env` de produção. Confira `https://SEU-DOMINIO/api/health`.
+O desenvolvimento usa Bun (`bun.lock`) e a hospedagem usa npm (`package-lock.json`). Ao mudar dependências com Bun, atualize também o lockfile do npm com `npm install --package-lock-only`. A publicação web usa `packages/web`; mobile e desktop são pacotes separados.
 
-Para habilitar fotos da Gestão, crie um bucket privado e uma chave Tigris com permissões de leitura e gravação de objetos. Configure `S3_ENDPOINT=https://t3.storage.dev`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` e `S3_SECRET_ACCESS_KEY` no ambiente do servidor Node. O projeto usa o SDK S3 da AWS, compatível com Tigris, sem exigir outro pacote. As imagens são servidas pelo endpoint `/api/photos/...`, portanto não é necessário tornar o bucket público. Defina também `VITE_SITE_URL` (lida durante o build) com o endereço do site.
+Para imagens na Gestão, configure um bucket Tigris privado e uma chave com permissões de leitura e gravação. O endpoint padrão é `https://t3.storage.dev`.
 
-## Publicar em VPS com Bun
+### VPS com Bun
 
-Também é possível usar hospedagem que mantenha Bun e a API rodando. Configure o `.env` de produção no servidor, domínio HTTPS e proxy para `/api/*`. Depois rode:
+Configure as variáveis de produção, use domínio HTTPS e encaminhe `/api/*` para a aplicação:
 
 ```powershell
 bun install --frozen-lockfile
@@ -69,6 +115,4 @@ bun run build
 bun run serve
 ```
 
-Push para o GitHub, sozinho, não publica a aplicação. Nunca faça commit de `.env` ou `.env.gpg`.
-
-Observação: `bun run start` agora executa `node server.js`; para o pm2 use `bun run start:pm2`. Os comandos `db:push`, `db:migrate` e `db:generate` são de desenvolvimento e devem ser rodados com Bun.
+Para PM2, use `bun run start:pm2`. Publicar no GitHub não publica nem inicia a aplicação. `.env.gpg` pode ser usado como cópia criptografada manual, mas não é carregado pela aplicação; nunca envie `.env` ou `.env.gpg` ao repositório.
