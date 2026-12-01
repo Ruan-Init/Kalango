@@ -9,9 +9,9 @@ import { ORPCError } from "@orpc/server";
 import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { base } from "../__core/app";
+import { adminProcedure } from "../services/admin-auth";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { assertOps } from "./admin";
 
 /** Chaves de texto que a página usa, com o valor padrão de fábrica. */
 export const RECIPE_TEXT_DEFAULTS = {
@@ -31,8 +31,6 @@ export function instagramShortcode(url: string) {
   const match = url.match(/instagram\.com\/(?:[^/]+\/)?(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
   return match?.[1] ?? null;
 }
-
-const withToken = z.object({ token: z.string().min(1) });
 
 const recipeInput = z.object({
   id: z.number().int().positive().optional(),
@@ -68,8 +66,7 @@ export const recipes = {
   /* ----------------------------- painel ----------------------------- */
 
   /** Tudo, inclusive rascunhos não publicados. */
-  adminList: base.input(withToken).handler(async ({ input }) => {
-    assertOps(input.token);
+  adminList: adminProcedure.input(z.object({})).handler(async () => {
     const [rows, texts] = await Promise.all([
       db
         .select()
@@ -81,8 +78,7 @@ export const recipes = {
   }),
 
   /** Cria (sem id) ou atualiza (com id) uma receita. */
-  save: base.input(withToken.extend({ recipe: recipeInput })).handler(async ({ input }) => {
-    assertOps(input.token);
+  save: adminProcedure.input(z.object({ recipe: recipeInput })).handler(async ({ input }) => {
     const { recipe } = input;
     const shortcode = instagramShortcode(recipe.instagramUrl);
     if (!shortcode) {
@@ -117,23 +113,21 @@ export const recipes = {
     return row;
   }),
 
-  remove: base
-    .input(withToken.extend({ id: z.number().int().positive() }))
+  remove: adminProcedure
+    .input(z.object({ id: z.number().int().positive() }))
     .handler(async ({ input }) => {
-      assertOps(input.token);
       await db.delete(schema.recipes).where(eq(schema.recipes.id, input.id));
       return { ok: true };
     }),
 
   /** Salva os textos da página. Valor vazio volta pro padrão de fábrica. */
-  setTexts: base
+  setTexts: adminProcedure
     .input(
-      withToken.extend({
+      z.object({
         texts: z.record(z.enum(TEXT_KEYS as [RecipeTextKey, ...RecipeTextKey[]]), z.string().max(2000)),
       })
     )
     .handler(async ({ input }) => {
-      assertOps(input.token);
       for (const [key, raw] of Object.entries(input.texts)) {
         const value = raw.trim();
         if (!value) {

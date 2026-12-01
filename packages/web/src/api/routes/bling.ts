@@ -4,7 +4,7 @@
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
-import { base } from "../__core/app";
+import { adminProcedure } from "../services/admin-auth";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import {
@@ -21,9 +21,6 @@ import {
 } from "../services/bling-client";
 import { pushOrderToBling, retryPendingOrders } from "../services/bling-orders";
 import { linkedProducts, syncFromBling, syncRunning } from "../services/bling-sync";
-import { assertOps } from "./admin";
-
-const withToken = z.object({ token: z.string().min(1) });
 
 function fail(err: unknown): never {
   if (err instanceof BlingError) {
@@ -36,8 +33,7 @@ function fail(err: unknown): never {
 
 export const bling = {
   /** Situação da integração — tela do painel. Nunca devolve token. */
-  status: base.input(withToken).handler(async ({ input }) => {
-    assertOps(input.token);
+  status: adminProcedure.input(z.object({})).handler(async () => {
     const conn = await getConnection();
     const pendentes = await db
       .select({
@@ -84,8 +80,7 @@ export const bling = {
   }),
 
   /** Link para autorizar o app no Bling (state assinado, vale 10 min). */
-  authorizeUrl: base.input(withToken).handler(({ input }) => {
-    assertOps(input.token);
+  authorizeUrl: adminProcedure.input(z.object({})).handler(() => {
     try {
       return { url: authorizeUrl() };
     } catch (err) {
@@ -93,15 +88,13 @@ export const bling = {
     }
   }),
 
-  disconnect: base.input(withToken).handler(async ({ input }) => {
-    assertOps(input.token);
+  disconnect: adminProcedure.input(z.object({})).handler(async () => {
     await disconnect();
     return { ok: true };
   }),
 
   /** Listas do Bling para as escolhas do painel. */
-  options: base.input(withToken).handler(async ({ input }) => {
-    assertOps(input.token);
+  options: adminProcedure.input(z.object({})).handler(async () => {
     try {
       const [cats, canais, formas, depositos] = await Promise.all([
         blingFetch<{ data: { id: number; descricao: string; categoriaPai?: { id: number } }[] }>(
@@ -141,9 +134,9 @@ export const bling = {
     }
   }),
 
-  saveSettings: base
+  saveSettings: adminProcedure
     .input(
-      withToken.extend({
+      z.object({
         cafeCategoryId: z.number().int().positive().nullable(),
         initialDepositId: z.number().int().positive().nullable().optional(),
         lojaId: z.number().int().positive().nullable(),
@@ -151,7 +144,6 @@ export const bling = {
       })
     )
     .handler(async ({ input }) => {
-      assertOps(input.token);
       await updateConnection({
         cafeCategoryId: input.cafeCategoryId,
         ...(input.initialDepositId !== undefined ? { initialDepositId: input.initialDepositId } : {}),
@@ -162,8 +154,7 @@ export const bling = {
     }),
 
   /** Puxa preço/estoque/nome/descrição agora e reenvia pedidos pendentes. */
-  sync: base.input(withToken).handler(async ({ input }) => {
-    assertOps(input.token);
+  sync: adminProcedure.input(z.object({})).handler(async () => {
     const conn = await getConnection();
     if (!isConnected(conn)) {
       throw new ORPCError("PRECONDITION_FAILED", { message: "Conecte o Bling primeiro." });
@@ -174,10 +165,9 @@ export const bling = {
   }),
 
   /** Envia (ou reenvia) um pedido pago específico. */
-  pushOrder: base
-    .input(withToken.extend({ reference: z.string().min(1) }))
+  pushOrder: adminProcedure
+    .input(z.object({ reference: z.string().min(1) }))
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const [order] = await db
         .select({ id: schema.orders.id })
         .from(schema.orders)

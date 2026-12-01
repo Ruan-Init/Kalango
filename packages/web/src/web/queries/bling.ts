@@ -1,13 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { orpc } from "../lib/api";
 
-/** Integração com o Bling — tudo protegido pela senha do painel (OPS_TOKEN). */
+/** Integração com o Bling — protegida pela sessão administrativa HttpOnly. */
 
-export function useBlingStatus(token: string) {
+export function useBlingStatus() {
   return useQuery(
     orpc.bling.status.queryOptions({
-      input: { token },
-      enabled: Boolean(token),
+      input: {},
       staleTime: 10_000,
       refetchOnWindowFocus: "always",
       refetchInterval: (q) => (q.state.data?.syncing ? 3_000 : false),
@@ -15,11 +14,11 @@ export function useBlingStatus(token: string) {
   );
 }
 
-export function useBlingOptions(token: string, enabled: boolean) {
+export function useBlingOptions(enabled: boolean) {
   return useQuery(
     orpc.bling.options.queryOptions({
-      input: { token },
-      enabled: Boolean(token) && enabled,
+      input: {},
+      enabled,
       staleTime: 5 * 60_000,
       retry: false,
     })

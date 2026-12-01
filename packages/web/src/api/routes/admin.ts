@@ -1,18 +1,16 @@
 /**
  * Painel de gestão da torrefação.
  *
- * Não existe área logada no site (decisão do cliente), então o acesso é por
- * token compartilhado: OPS_TOKEN no .env. Todo procedimento aqui recebe o token
- * no input e valida antes de tocar no banco. Sem OPS_TOKEN configurado, o
- * painel fica fechado para todo mundo — inclusive pra quem chutar o token.
+ * The operations password establishes a short-lived HttpOnly session;
+ * procedures require the server-side session middleware.
  */
 import { ORPCError } from "@orpc/server";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { base } from "../__core/app";
+import { adminProcedure } from "../services/admin-auth";
 import { db } from "../database";
 import * as schema from "../database/schema";
-import { emailReady, sendShippingNotice } from "../services/email";
+import { sendShippingNotice } from "../services/email";
 import { retryOrderEmails } from "../services/order-email";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -28,20 +26,6 @@ export const ORDER_STATUS = [
   "delivered",
   "cancelled",
 ] as const;
-
-const withToken = z.object({ token: z.string().min(1) });
-
-export function assertOps(token: string) {
-  const expected = process.env.OPS_TOKEN;
-  if (!expected) {
-    throw new ORPCError("FORBIDDEN", {
-      message: "Painel desativado: OPS_TOKEN não está configurado no servidor.",
-    });
-  }
-  if (token !== expected) {
-    throw new ORPCError("UNAUTHORIZED", { message: "Senha inválida." });
-  }
-}
 
 /**
  * Pedido de teste nunca entra na operação: só pode ser cancelado. E pagamento
@@ -61,15 +45,8 @@ function assertNotTestFulfillment(order: schema.Order, next: string) {
 }
 
 export const admin = {
-  /** Valida a senha sem devolver dado nenhum — usado na tela de entrada. */
-  check: base.input(withToken).handler(({ input }) => {
-    assertOps(input.token);
-    return { ok: true, emailReady };
-  }),
-
   /** Contadores do topo do painel. */
-  summary: base.input(withToken).handler(async ({ input }) => {
-    assertOps(input.token);
+  summary: adminProcedure.input(z.object({})).handler(async () => {
     // Pedidos de teste (Mercado Pago em modo teste) não entram em faturamento nem fila.
     const all = await db.select().from(schema.orders);
     const rows = all.filter((o) => !o.isTest);
@@ -92,10 +69,9 @@ export const admin = {
   }),
 
   /** Pedidos mais recentes primeiro, já com os itens de cada um. */
-  orders: base
-    .input(withToken.extend({ status: z.enum(ORDER_STATUS).optional() }))
+  orders: adminProcedure
+    .input(z.object({ status: z.enum(ORDER_STATUS).optional() }))
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const rows = input.status
         ? await db
           .select()
@@ -127,18 +103,16 @@ export const admin = {
       }));
     }),
 
-  retryConfirmation: base.input(withToken.extend({ reference: z.string().min(1) })).handler(async ({ input }) => {
-    assertOps(input.token);
+  retryConfirmation: adminProcedure.input(z.object({ reference: z.string().min(1) })).handler(async ({ input }) => {
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.reference, input.reference)).limit(1);
     if (!order) throw new ORPCError("NOT_FOUND", { message: "Pedido não encontrado." });
     return { emails: await retryOrderEmails(order) };
   }),
 
   /** Move o pedido de etapa (torra, entregue, cancelado…). */
-  setStatus: base
-    .input(withToken.extend({ reference: z.string().min(1), status: z.enum(ORDER_STATUS) }))
+  setStatus: adminProcedure
+    .input(z.object({ reference: z.string().min(1), status: z.enum(ORDER_STATUS) }))
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const [order] = await db
         .select()
         .from(schema.orders)
@@ -160,16 +134,15 @@ export const admin = {
    * Se o e-mail não estiver configurado, o status muda de qualquer jeito e o
    * retorno diz que o aviso não saiu — quem está no painel precisa saber disso.
    */
-  ship: base
+  ship: adminProcedure
     .input(
-      withToken.extend({
+      z.object({
         reference: z.string().min(1),
         trackingCode: z.string().min(4),
         trackingUrl: z.string().optional(),
       })
     )
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const [order] = await db
         .select()
         .from(schema.orders)
@@ -196,10 +169,9 @@ export const admin = {
     }),
 
   /** Contatos, atacado, clube e newsletter — hoje é aqui que o clube aparece. */
-  leads: base
-    .input(withToken.extend({ kind: z.string().optional() }))
+  leads: adminProcedure
+    .input(z.object({ kind: z.string().optional() }))
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const rows = await db
         .select()
         .from(schema.leads)
@@ -211,15 +183,14 @@ export const admin = {
   /* ------------------------- linha lifestyle ------------------------- */
 
   /** Toda a linha lifestyle, inclusive rascunhos. */
-  merchList: base.input(withToken).handler(async ({ input }) => {
-    assertOps(input.token);
+  merchList: adminProcedure.input(z.object({})).handler(async () => {
     return db.select().from(schema.merch).orderBy(asc(schema.merch.position), asc(schema.merch.id));
   }),
 
   /** Cria (sem id) ou atualiza (com id) um item da linha lifestyle. */
-  merchSave: base
+  merchSave: adminProcedure
     .input(
-      withToken.extend({
+      z.object({
         item: z.object({
           id: z.number().int().positive().optional(),
           creationKey: z.string().uuid().optional(),
@@ -244,7 +215,6 @@ export const admin = {
       })
     )
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const { item } = input;
       if (!item.id) {
         if (!item.creationKey) throw new ORPCError("BAD_REQUEST", { message: "Reabra o formulário para iniciar um novo cadastro." });
@@ -307,15 +277,14 @@ export const admin = {
    * Todos os cafés, inclusive inativos no Bling. Nome, preço, estoque,
    * descrição e situação vêm do Bling e não são editados aqui.
    */
-  coffeeList: base.input(withToken).handler(async ({ input }) => {
-    assertOps(input.token);
+  coffeeList: adminProcedure.input(z.object({})).handler(async () => {
     return db.select().from(schema.products).orderBy(asc(schema.products.position), asc(schema.products.id));
   }),
 
   /** Novo café é um rascunho até o Bling confirmar; vinculados preservam dados do ERP. */
-  coffeeSave: base
+  coffeeSave: adminProcedure
     .input(
-      withToken.extend({
+      z.object({
         item: z.object({
           id: z.number().int().positive().optional(),
           creationKey: z.string().uuid().optional(),
@@ -348,7 +317,6 @@ export const admin = {
       })
     )
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const { id, creationKey, ...rest } = input.item;
       if (!id) {
         if (!creationKey) throw new ORPCError("BAD_REQUEST", { message: "Reabra o formulário para iniciar um novo cadastro." });
@@ -423,17 +391,15 @@ export const admin = {
       return publicationOpen(saved) ? publishToBling("coffee", saved.id) : saved;
     }),
 
-  retryPublication: base.input(withToken.extend({ kind: z.enum(["coffee", "merch"]), id: z.number().int().positive() }))
+  retryPublication: adminProcedure.input(z.object({ kind: z.enum(["coffee", "merch"]), id: z.number().int().positive() }))
     .handler(async ({ input }) => {
-      assertOps(input.token);
       return publishToBling(input.kind, input.id);
     }),
 
   /** Exclui apenas o anúncio no site; nunca apaga produtos no Bling. */
-  coffeeRemove: base
-    .input(withToken.extend({ id: z.number().int().positive() }))
+  coffeeRemove: adminProcedure
+    .input(z.object({ id: z.number().int().positive() }))
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const [product] = await db.select().from(schema.products)
         .where(eq(schema.products.id, input.id)).limit(1);
       if (!product) throw new ORPCError("NOT_FOUND", { message: "Café não encontrado." });
@@ -453,10 +419,9 @@ export const admin = {
       return { ok: true };
     }),
 
-  merchRemove: base
-    .input(withToken.extend({ id: z.number().int().positive() }))
+  merchRemove: adminProcedure
+    .input(z.object({ id: z.number().int().positive() }))
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const product = await publicationRow("merch", input.id);
       assertPublicationEditable(product);
       if (publicationOpen(product) && product.productAttempted) throw new ORPCError("CONFLICT", { message: "Confirme o vínculo antes de excluir; o cadastro pode já existir no Bling." });
@@ -471,9 +436,9 @@ export const admin = {
    * Link assinado para o navegador mandar uma foto direto pro storage (Tigris).
    * O arquivo fica público; a URL pública é o que vai em `images` do item.
    */
-  uploadPresign: base
+  uploadPresign: adminProcedure
     .input(
-      withToken.extend({
+      z.object({
         filename: z.string().trim().min(1).max(200),
         contentType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]),
         size: z.number().int().positive().max(15 * 1024 * 1024, "Foto maior que 15 MB."),
@@ -481,7 +446,6 @@ export const admin = {
       })
     )
     .handler(async ({ input }) => {
-      assertOps(input.token);
       const missing = missingPhotoStorageConfig();
       if (missing.length) {
         throw new ORPCError("FORBIDDEN", {

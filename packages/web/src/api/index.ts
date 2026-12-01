@@ -1,6 +1,10 @@
 import type { RouterClient } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
+import type { Context } from "hono";
+import { deleteCookie, setCookie } from "hono/cookie";
+import { z } from "zod";
 import { createApp } from "./__core/app";
-import { admin, assertOps } from "./routes/admin";
+import { admin } from "./routes/admin";
 import { handlePhotoUpload } from "./routes/photo-upload";
 import { handlePhotoRead } from "./routes/photo-read";
 import { bling } from "./routes/bling";
@@ -17,6 +21,16 @@ import { mercadoPagoWebhook } from "./services/mercadopago-webhook";
 import { newsletterOneClick } from "./services/newsletter-unsubscribe";
 import { missingPhotoStorageConfig } from "./lib/s3";
 import { readPhoto, storePhoto } from "./services/photo-storage";
+import {
+  ADMIN_SESSION_COOKIE,
+  ADMIN_SESSION_TTL_SECONDS,
+  assertAdminOrigin,
+  assertAdminRequest,
+  createOpsSession,
+  hasOpsSession,
+  revokeOpsSession,
+  verifyOpsToken,
+} from "./services/admin-auth";
 
 export const router = {
   ping,
@@ -36,9 +50,61 @@ export type AppRouterClient = RouterClient<AppRouter>;
 
 const app = createApp(router);
 
+function sessionError(error: unknown, c: Context) {
+  if (!(error instanceof ORPCError)) throw error;
+  const status = error.code === "UNAUTHORIZED" ? 401 : error.code === "FORBIDDEN" ? 403 : 500;
+  return c.json({ error: error.message }, status);
+}
+
+app.post("/api/admin/session", async (c) => {
+  c.header("Cache-Control", "no-store");
+  try {
+    assertAdminOrigin(c.req.raw.headers);
+    const body = await c.req.json();
+    const input = z.object({ token: z.string().min(1).max(256) }).safeParse(body);
+    if (!input.success) return c.json({ error: "Senha de operação inválida." }, 400);
+    verifyOpsToken(input.data.token);
+    setCookie(c, ADMIN_SESSION_COOKIE, createOpsSession(), {
+      httpOnly: true,
+      secure: true,
+      sameSite: "Strict",
+      path: "/api",
+      maxAge: ADMIN_SESSION_TTL_SECONDS,
+    });
+    return c.json({ ok: true });
+  } catch (error) {
+    if (error instanceof SyntaxError) return c.json({ error: "Requisição inválida." }, 400);
+    return sessionError(error, c);
+  }
+});
+
+app.get("/api/admin/session", (c) => {
+  c.header("Cache-Control", "no-store");
+  if (!process.env.OPS_TOKEN) return c.json({ error: "Painel desativado." }, 403);
+  if (!hasOpsSession(c.req.raw.headers)) return c.json({ error: "Sessão expirada." }, 401);
+  return c.json({ ok: true });
+});
+
+app.delete("/api/admin/session", (c) => {
+  c.header("Cache-Control", "no-store");
+  try {
+    assertAdminOrigin(c.req.raw.headers);
+    revokeOpsSession(c.req.raw.headers);
+    deleteCookie(c, ADMIN_SESSION_COOKIE, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "Strict",
+      path: "/api",
+    });
+    return c.body(null, 204);
+  } catch (error) {
+    return sessionError(error, c);
+  }
+});
+
 app.post("/api/admin/upload-photo", (c) =>
   handlePhotoUpload(c.req.raw, {
-    assertOps,
+    assertAdminRequest,
     missingConfig: missingPhotoStorageConfig,
     storePhoto,
   })

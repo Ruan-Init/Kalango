@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { orpc } from "../lib/api";
 
-export function useNewsletterSummary(token: string) {
-  return useQuery(orpc.newsletter.summary.queryOptions({ input: { token }, enabled: Boolean(token), staleTime: 5000 }));
+export function useNewsletterSummary() {
+  return useQuery(orpc.newsletter.summary.queryOptions({ input: {}, staleTime: 5000 }));
 }
-export function useNewsletterSubscribers(token: string, search: string, status: "all" | "subscribed" | "unsubscribed", page: number) {
-  return useQuery(orpc.newsletter.subscribers.queryOptions({ input: { token, search, status, page }, enabled: Boolean(token) }));
+export function useNewsletterSubscribers(search: string, status: "all" | "subscribed" | "unsubscribed", page: number) {
+  return useQuery(orpc.newsletter.subscribers.queryOptions({ input: { search, status, page } }));
 }
-export function useNewsletterCampaigns(token: string) {
-  return useQuery(orpc.newsletter.campaigns.queryOptions({ input: { token }, enabled: Boolean(token) }));
+export function useNewsletterCampaigns() {
+  return useQuery(orpc.newsletter.campaigns.queryOptions({ input: {} }));
 }
-export function useNewsletterRecipients(token: string, id: number, page: number) {
-  return useQuery(orpc.newsletter.campaignRecipients.queryOptions({ input: { token, id, page }, enabled: Boolean(token && id) }));
+export function useNewsletterRecipients(id: number, page: number) {
+  return useQuery(orpc.newsletter.campaignRecipients.queryOptions({ input: { id, page }, enabled: Boolean(id) }));
 }
 export function useNewsletterSubscription(token: string) {
   return useQuery(orpc.newsletter.subscription.queryOptions({ input: { token }, enabled: /^[a-f0-9]{64}$/.test(token), retry: false }));

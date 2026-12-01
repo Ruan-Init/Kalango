@@ -8,7 +8,7 @@ import {
 const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 
 type PhotoUploadDependencies = {
-  assertOps: (token: string) => void;
+  assertAdminRequest: (headers: Headers) => void;
   missingConfig: () => string[];
   storePhoto: (input: {
     filename: string;
@@ -26,9 +26,8 @@ function json(body: unknown, status: number) {
 }
 
 export async function handlePhotoUpload(request: Request, dependencies: PhotoUploadDependencies) {
-  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
   try {
-    dependencies.assertOps(token);
+    dependencies.assertAdminRequest(request.headers);
   } catch (error) {
     if (!(error instanceof ORPCError)) throw error;
     return json(

@@ -9,9 +9,9 @@ export function useRecipeTexts() {
   return useQuery(orpc.recipes.texts.queryOptions({ staleTime: 60_000 }));
 }
 
-export function useAdminRecipes(token: string) {
+export function useAdminRecipes() {
   return useQuery(
-    orpc.recipes.adminList.queryOptions({ input: { token }, enabled: !!token, staleTime: 5_000 })
+    orpc.recipes.adminList.queryOptions({ input: {}, staleTime: 5_000 })
   );
 }
 
