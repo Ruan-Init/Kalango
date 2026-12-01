@@ -318,7 +318,7 @@ function Footer() {
                   aria-label={`Instagram ${INSTAGRAM_HANDLE}`}
                   className="inline-flex items-center gap-2 link-underline hover:text-jungle"
                 >
-                  <Instagram className="size-10" strokeWidth={1.6} />
+                  <Instagram className="size-12" strokeWidth={1.6} />
                   {INSTAGRAM_HANDLE}
                 </a>
               </li>
