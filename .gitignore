@@ -80,4 +80,4 @@ packages/mobile/scripts/*
 dist-server
 
 # função serverless gerada no build (Vercel)
-api/index.mjs
+api/index.js
