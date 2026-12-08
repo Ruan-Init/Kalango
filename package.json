@@ -10,6 +10,7 @@
     "dev:mobile": "cd packages/mobile && bunx expo start --port $(bun --print \"require('../../__ports.cjs').mobile\")",
     "build": "cd packages/web && npm run build",
     "build:web": "cd packages/web && bunx vite build",
+    "build:api": "esbuild server/api-handler.ts --bundle --platform=node --format=esm --outfile=api/index.mjs --external:@libsql/client --external:@libsql/* --external:@aws-sdk/* --external:@smithy/* --log-level=warning",
     "start": "node server.js",
     "serve": "bun run tooling/serve.ts",
     "check:config": "bun --env-file=.env run packages/web/tooling/check-config.ts",
@@ -29,6 +30,7 @@
     "@runablehq/runkit": "0.1.1",
     "@tursodatabase/api": "^1.9.2",
     "@types/bun": "1.3.14",
+    "esbuild": "^0.28.2",
     "oxfmt": "0.81.0",
     "turbo": "2.9.18",
     "typescript": "7.0.1-rc"
